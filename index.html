@@ -4,20 +4,25 @@
 <meta name="claude:search" content="Außenposten ist ein gemütliches 3D-Spiel in Ego-Perspektive auf einem fremden Planeten. Man baut Kristalle ab und errichtet damit Stück für Stück einen Tempel. Erster Prototyp für einen Spieler.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
-:root{--panel:#17110fd9;--text:#f2e9e2;--gold:#ffd27a;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+:root{--panel:#f5f7fce8;--text:#1b2233;--gold:#e2660a;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
 html,body{margin:0;height:100%;overflow:hidden;background:#1b1418;color:var(--text);font:16px system-ui,sans-serif}
 canvas{display:block;user-select:none}
 div{position:fixed}
-.box{background:var(--panel);border-radius:8px;padding:10px 14px;line-height:1.6;pointer-events:none}
+.box{background:var(--panel);border-radius:14px;border-bottom:4px solid #c3cbdc;padding:10px 16px;font-weight:600;line-height:1.6;pointer-events:none}
 #hud{left:12px;top:12px}#shop{right:12px;top:12px}
 #help{left:50%;bottom:16px;transform:translateX(-50%);width:max-content;max-width:90%;text-align:center}
 #bar{left:calc(50% - 40px);top:calc(50% + 16px);height:5px;width:0;background:var(--gold)}
 #dot{left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:3px;background:var(--gold)}
 b{color:var(--gold)}
 #goal{left:50%;bottom:90px;transform:translateX(-50%);width:max-content;max-width:90%;border:1px solid var(--gold);font-size:18px;text-align:center}
-#menu{display:none;z-index:5;left:50%;top:50%;transform:translate(-50%,-50%);width:min(440px,90%);max-height:85%;overflow:auto;background:var(--panel);border:1px solid #3fe0d0;border-radius:10px;padding:16px}
-#menu div{position:static}.node{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;border-top:1px solid #fff2}.child{margin-left:24px;border-left:2px solid #3fe0d0;padding-left:10px}
-button{font:inherit;color:var(--text);background:#2f2a42;border:1px solid #6a6390;border-radius:6px;padding:6px 10px;margin:2px;cursor:pointer}button:disabled{opacity:.5;cursor:default}
+#menu{display:none;z-index:5;inset:0;overflow:auto;background:#0c0716e6;backdrop-filter:blur(6px)}
+#menu div{position:static}.win{max-width:860px;margin:0 auto;padding:24px 16px}nav{display:flex;flex-wrap:wrap;gap:8px;border-bottom:1px solid #6fe8b055;padding-bottom:12px}
+h3{margin:14px 0 8px;font-weight:600}.tree,.slots{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}.branch{text-align:center}
+.card{display:flex;flex-direction:column;gap:4px;padding:12px;border:1px solid #6fe8b088;border-radius:6px;background:linear-gradient(#2b1d42,#1a1128)}.card i{font-style:normal;color:#6fe8b0;letter-spacing:3px}.card small{opacity:.75}
+.branch .card+.card{margin-top:26px;position:relative}.branch .card+.card::before{content:'';position:absolute;top:-27px;left:50%;height:26px;border-left:3px solid #6fe8b0}
+.lock{opacity:.5;border-style:dashed}.max{border-color:#ffd27a}.slots .card b{font-size:28px}
+button{font:inherit;color:#f4ecff;background:#2b1d42;border:1px solid #7a5ca8;border-radius:4px;padding:8px 14px;cursor:pointer}button.on,button.buy:enabled{background:#6fe8b0;color:#10201a;border-color:#6fe8b0}button.go{margin-left:auto}button:disabled{opacity:.55;cursor:default}
+#menu{color:#f4ecff}
 </style></head><body>
 <div id="hud" class="box"></div><div id="shop" class="box"></div><div id="dot"></div><div id="menu"></div><div id="goal" class="box"></div><div id="bar"></div>
 <div id="help" class="box">Ins Bild klicken. <b>WASD</b> laufen, Maus umsehen, <b>Shift</b> rennen, <b>linke Taste halten</b> zum Abbauen.<br>Kristalle dann der <b>goldenen Lichtsäule</b> folgen. <b>Esc</b> gibt die Maus frei.</div>
@@ -25,45 +30,56 @@ button{font:inherit;color:var(--text);background:#2f2a42;border:1px solid #6a639
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 const T=THREE,$=id=>document.getElementById(id);
-let s={bag:0,store:0,tower:0,drill:0,pack:0,boots:0,drone:0,range:0,luck:0,blocks:0,pyr:0,time:0,points:0,ranks:[]};
+let s={bag:0,store:0,tower:0,drill:0,pack:0,boots:0,drone:0,range:0,sprint:0,press:0,luck:0,blocks:0,pyr:0,time:0,points:0,ranks:[]};
 try{Object.assign(s,JSON.parse(localStorage.getItem('aussenposten')))}catch(e){}
 const save=()=>{try{localStorage.setItem('aussenposten',JSON.stringify(s))}catch(e){}};
 const R=new T.WebGLRenderer({antialias:true});R.setSize(innerWidth,innerHeight);document.body.prepend(R.domElement);
-R.setPixelRatio(Math.min(devicePixelRatio,1.5));R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=.8;R.outputEncoding=T.sRGBEncoding;
-const scene=new T.Scene();scene.background=new T.Color(0x2b2233);scene.fog=new T.FogExp2(0x3a2620,.011);
+R.setPixelRatio(Math.min(2,Math.max(1.5,devicePixelRatio)));R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=.8;R.outputEncoding=T.sRGBEncoding;
+const scene=new T.Scene();scene.background=new T.Color(0x2b2233);scene.fog=new T.FogExp2(0x1d3b40,.008);
 const cam=new T.PerspectiveCamera(75,innerWidth/innerHeight,.1,600);cam.rotation.order='YXZ';cam.position.set(0,1.7,22);scene.add(cam);
-scene.add(new T.HemisphereLight(0x8a9ac0,0x4a2a1c,.55));
-const sun=new T.DirectionalLight(0xffd9b0,1.5);sun.position.set(50,35,20);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
+scene.add(new T.HemisphereLight(0x8fe0d0,0x4a2440,.65));
+const sun=new T.DirectionalLight(0xffd8c0,1.5);sun.position.set(50,35,20);sun.castShadow=true;sun.shadow.mapSize.set(4096,4096);
 Object.assign(sun.shadow.camera,{left:-70,right:70,top:70,bottom:-70,far:200});sun.shadow.bias=-.0005;sun.shadow.camera.updateProjectionMatrix();scene.add(sun);
 function mesh(geo,color,x,y,z,glow){const m=new T.Mesh(geo,new T.MeshStandardMaterial({color,emissive:glow||0,roughness:.9,flatShading:true}));m.position.set(x,y,z);m.castShadow=m.receiveShadow=true;scene.add(m);return m}
 const H=(x,z)=>{const k=Math.max(0,Math.min(1,(Math.hypot(x,z)-15)/12));return k*Math.max(0,Math.min(1,(Math.hypot(x-42,z)-14)/8))*(Math.sin(x*.07)*Math.cos(z*.09)*2+Math.sin(x*.21+z*.17)*.6+Math.sin(x*.53-z*.41)*.15)};
-const tc=document.createElement('canvas');tc.width=tc.height=256;const g=tc.getContext('2d');g.fillStyle='#a8a09a';g.fillRect(0,0,256,256);
-for(let i=0;i<7000;i++){const v=90+Math.random()*130|0;g.fillStyle=`rgb(${v},${v-6},${v-12})`;const r=Math.random()<.02?4:1.5;g.fillRect(Math.random()*256,Math.random()*256,r,r)}
-const tex=new T.CanvasTexture(tc);tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.repeat.set(50,50);tex.anisotropy=8;
+const tc=document.createElement('canvas');tc.width=tc.height=1024;const g=tc.getContext('2d');g.fillStyle='#b4b0ae';g.fillRect(0,0,1024,1024);
+for(let i=0;i<2600;i++){const r=4+Math.random()**3*70,x=Math.random()*1024,y=Math.random()*1024,v=Math.random()<.5?90:225;
+ for(const dx of[-1024,0,1024])for(const dy of[-1024,0,1024]){const X=x+dx,Y=y+dy;if(X<-r||Y<-r||X>1024+r||Y>1024+r)continue;const q=g.createRadialGradient(X,Y,0,X,Y,r);q.addColorStop(0,`rgba(${v},${v},${v},.22)`);q.addColorStop(1,`rgba(${v},${v},${v},0)`);g.fillStyle=q;g.fillRect(X-r,Y-r,r*2,r*2)}}
+const tex=new T.CanvasTexture(tc);tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.repeat.set(30,30);tex.anisotropy=R.capabilities.getMaxAnisotropy();
 const pg=new T.PlaneGeometry(300,300,200,200);pg.rotateX(-Math.PI/2);const pa=pg.attributes.position;
 for(let i=0;i<pa.count;i++)pa.setY(i,H(pa.getX(i),pa.getZ(i)));pg.computeVertexNormals();
-const ground=mesh(pg,0x80503c,0,0,0);ground.material.map=ground.material.bumpMap=tex;ground.material.bumpScale=.12;ground.material.flatShading=false;ground.castShadow=false;
+const ground=mesh(pg,0x8e4a5e,0,0,0);ground.material.map=ground.material.bumpMap=tex;ground.material.bumpScale=.12;ground.material.flatShading=false;ground.castShadow=false;
 const sp=[];for(let i=0;i<1500;i++){const a=Math.random()*6.2832,h=Math.random(),w=Math.sqrt(1-h*h)*450;sp.push(new T.Vector3(Math.cos(a)*w,h*450,Math.sin(a)*w))}
 scene.add(new T.Points(new T.BufferGeometry().setFromPoints(sp),new T.PointsMaterial({size:1.2,sizeAttenuation:false,fog:false})));
-const planet=mesh(new T.SphereGeometry(40,48,32),0x8fa6b8,-160,90,-300,0x141c24);planet.material.fog=false;planet.material.flatShading=false;
-for(let i=0;i<260;i++){const a=Math.random()*6.28,d=18+Math.random()*95,r=.15+Math.random()**4*3,z=Math.sin(a)*d,x=Math.cos(a)*d*(Math.hypot(Math.cos(a)*d-42,z)<17?-1:1),geo=new T.IcosahedronGeometry(r,3),q=geo.attributes.position;
+const planet=mesh(new T.SphereGeometry(40,48,32),0x8fa6b8,-160,90,-300,0x141c24);planet.material.fog=false;{const c=document.createElement('canvas');c.width=512;c.height=256;const x=c.getContext('2d'),col=['#5b2a86','#c2577a','#e89a5c','#3b1d5e','#7fd1c1'];
+for(let y=0;y<256;y+=4){x.fillStyle=col[Math.floor(Math.abs(Math.sin(y*.047)*3+Math.sin(y*.013)*2))%5];x.beginPath();x.moveTo(0,y);for(let X=0;X<=512;X+=16)x.lineTo(X,y+Math.sin(X/512*12.566+y*.1)*5);x.lineTo(512,y+14);x.lineTo(0,y+14);x.fill()}
+planet.material.map=new T.CanvasTexture(c);planet.material.color.set(0xffffff);planet.material.emissive.set(0x140a20);
+const ring=new T.Mesh(new T.RingGeometry(52,74,96),new T.MeshBasicMaterial({color:0xd8a0c8,side:T.DoubleSide,transparent:true,opacity:.45,fog:false}));ring.position.copy(planet.position);ring.rotation.set(1.25,.35,0);scene.add(ring)}planet.material.flatShading=false;
+for(let i=0;i<260;i++){const a=Math.random()*6.28,d=18+Math.random()*95,r=.15+Math.random()**4*3,z=Math.sin(a)*d,x=Math.cos(a)*d*(Math.hypot(Math.cos(a)*d-42,z)<17?-1:1),geo=new T.SphereGeometry(r,32,20),q=geo.attributes.position;
  for(let j=0;j<q.count;j++){const X=q.getX(j),Y=q.getY(j),Z=q.getZ(j),n=1+Math.sin(X*7/r+i)*Math.cos(Y*5/r)*Math.sin(Z*6/r)*.35;q.setXYZ(j,X*n,Y*n*.7,Z*n)}
- geo.computeVertexNormals();mesh(geo,0x6e4638,x,H(x,z)+r*.2,z)}
+ geo.computeVertexNormals();mesh(geo,0x56405f,x,H(x,z)+r*.2,z).material.flatShading=false}
 // Werkzeug und Strahl
 const gun=new T.Group();cam.add(gun);gun.position.set(.35,-.3,-.6);gun.scale.setScalar(.65);
 [[.12,.14,.4,0x8d9299,0],[.06,.06,.3,0x33363c,-.3],[.08,.2,.1,0xd98232,.1]].forEach(([w,h,d,c,z],i)=>{const m=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshStandardMaterial({color:c,roughness:.4,metalness:.5}));m.position.set(0,i==2?-.14:0,z);gun.add(m)});
 const beam=new T.Line(new T.BufferGeometry().setFromPoints([new T.Vector3(),new T.Vector3()]),new T.LineBasicMaterial({color:0x8ffff2}));beam.frustumCulled=false;scene.add(beam);
 let ac;function ping(f,d){try{ac=ac||new AudioContext();const o=ac.createOscillator(),v=ac.createGain();o.frequency.value=f;v.gain.setValueAtTime(.08,ac.currentTime);v.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(v).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}}
-const motes=new T.Points(new T.BufferGeometry().setFromPoints([...Array(500)].map(()=>new T.Vector3((Math.random()-.5)*40,Math.random()*8,(Math.random()-.5)*40))),new T.PointsMaterial({color:0xd9a888,size:.04,transparent:true,opacity:.6}));scene.add(motes);
+const motes=new T.Points(new T.BufferGeometry().setFromPoints([...Array(500)].map(()=>new T.Vector3((Math.random()-.5)*40,Math.random()*8,(Math.random()-.5)*40))),new T.PointsMaterial({color:0x9ff5d0,size:.04,transparent:true,opacity:.6}));scene.add(motes);
+{const n=220,st=new T.InstancedMesh(new T.CylinderGeometry(.025,.06,1,6),new T.MeshStandardMaterial({color:0x2b1a36}),n),bu=new T.InstancedMesh(new T.SphereGeometry(.13,16,12),new T.MeshStandardMaterial({color:0xff7ad9,emissive:0xb0268a}),n),o=new T.Object3D();let cx=0,cz=0;
+for(let i=0;i<n;i++){if(i%5==0){const a=Math.random()*6.28,d=17+Math.random()*60;cx=Math.cos(a)*d;cz=Math.sin(a)*d;if(Math.hypot(cx-42,cz)<17)cx=-cx}
+ const x=cx+Math.random()*2-1,z=cz+Math.random()*2-1,s=.4+Math.random()*1.3,y=H(x,z);o.position.set(x,y+s/2,z);o.scale.set(1,s,1);o.updateMatrix();st.setMatrixAt(i,o.matrix);o.position.y=y+s;o.scale.setScalar(.6+s*.4);o.updateMatrix();bu.setMatrixAt(i,o.matrix)}
+st.frustumCulled=bu.frustumCulled=false;scene.add(st,bu)}
 const crystals=[];
 function place(c){c.hp=3;c.visible=true}
-const shard=new T.OctahedronGeometry(.32),up=new T.Vector3(0,1,0),rocks=[];
+const shardMat=new T.MeshStandardMaterial({color:0x6fe8b0,emissive:0x0d5c3c,roughness:.15,metalness:.3,flatShading:true}),shard=new T.OctahedronGeometry(.32),up=new T.Vector3(0,1,0),rocks=[];
 for(let i=0;i<45;i++){const a=Math.random()*6.28,d=20+Math.random()*55,z=Math.sin(a)*d,x=Math.cos(a)*d*(Math.hypot(Math.cos(a)*d-42,z)<17?-1:1),y=H(x,z)+.6;
- const rock=mesh(new T.DodecahedronGeometry(1.4,1),0x5c3b32,x,y,z);rock.rotation.set(Math.random(),Math.random()*6,Math.random());rocks.push(rock);
- const c=new T.Group();c.position.set(x,y,z);scene.add(c);
- for(let k=0;k<3;k++){const base=new T.Vector3().setFromSphericalCoords(1,.5+Math.random()*.9,k*2.1+Math.random());
-  for(let j=0;j<4;j++){const dir=base.clone().add(new T.Vector3(Math.random()-.5,Math.random()-.5,Math.random()-.5).multiplyScalar(j?.55:0)).normalize(),m=new T.Mesh(shard,new T.MeshStandardMaterial({color:0x3fb8b0,emissive:0x116660,roughness:.15,metalness:.3,flatShading:true}));
-   m.position.copy(dir).multiplyScalar(1.3);m.quaternion.setFromUnitVectors(up,base.clone().lerp(dir,.4).normalize());const z=j?.45+Math.random()*.3:.95;m.scale.set(z,z*1.5,z);c.add(m)}}
+ const R1=1.6,f=v=>1+Math.sin(v.x*7/R1+i)*Math.cos(v.y*5/R1)*Math.sin(v.z*6/R1)*.35,surf=v=>{const n=f(v);return new T.Vector3(v.x*n,v.y*n*.7,v.z*n)};
+ const geo=new T.SphereGeometry(R1,32,20),q=geo.attributes.position;for(let j=0;j<q.count;j++){const p=surf(new T.Vector3().fromBufferAttribute(q,j));q.setXYZ(j,p.x,p.y,p.z)}geo.computeVertexNormals();
+ const rock=mesh(geo,0x56405f,x,y,z);rock.material.flatShading=false;rocks.push(rock);
+ const c=new T.Group();c.position.set(x,y,z);scene.add(c);rock.rotation.y=c.rotation.y=Math.random()*6.28;
+ for(let k=0;k<5;k++){const a0=k*1.26+Math.random()*.5,t=.45+Math.random()*.9;
+  for(let j=0;j<4;j++){const v=new T.Vector3().setFromSphericalCoords(R1,t+(Math.random()-.5)*.3,a0+(Math.random()-.5)*.35),p=surf(v),m=new T.Mesh(shard,shardMat);
+   m.position.copy(p);m.lookAt(p.x*2,p.y*2.6,p.z*2);m.rotateZ(Math.random()*3);const w=.3+Math.random()*.25;m.scale.set(w,w,.16);c.add(m)}}
+ c.add(new T.Mesh(new T.SphereGeometry(1.6,10,8),new T.MeshBasicMaterial({visible:false})));
  place(c);crystals.push(c)}
 mesh(new T.CylinderGeometry(1.6,2,.7,6),0x2b2a3a,0,.35,0,0x0d3a36);
 const TAU=Math.PI*2,R0=11,pil=[...Array(10)].map((_,i)=>{const a=(i+.5)*TAU/10;return{a,x:Math.sin(a)*R0,z:Math.cos(a)*R0}});
@@ -76,19 +92,21 @@ const seg=i=>{
  else if(i==28){mesh(new T.TorusGeometry(2.2,.25,8,40),glow,0,12,0,0x1d8a80).rotation.x=Math.PI/2}
  else{mesh(new T.OctahedronGeometry(1.3),0x8ffff2,0,6,0,0x2fc0b0).scale.y=1.8;const l=new T.PointLight(glow,2,35);l.position.set(0,6,0);scene.add(l)}};
 const cap=()=>10+s.pack*8,part=()=>Math.round(20*1.18**s.tower);
-const SK=[['drill','Bohrer','schneller abbauen',5,30],['range','Fokuslinse','größere Reichweite',3,50,'drill',1],['pack','Rucksack','8 Plätze mehr',6,40],['luck','Ausbeute','Chance auf doppelte Kristalle',4,80,'pack',2],['boots','Stiefel','schneller laufen',3,60],['drone','Sammeldrohne','sammelt von selbst',4,150,'drill',2]];
+const SK=[['drill','Bohrer','schneller abbauen',5,30],['range','Fokuslinse','größere Reichweite',3,50,'drill',1],['pack','Rucksack','8 Plätze mehr',6,40],['luck','Ausbeute','Chance auf doppelte Kristalle',4,80,'pack',2],['boots','Stiefel','schneller laufen',3,60],['drone','Sammeldrohne','sammelt von selbst',4,150,'drill',2],['sprint','Sprinter','schneller rennen',3,70,'boots',1],['press','Presskraft','Blöcke kosten weniger',2,120,'pack',1]];
 const price=k=>k[4]*(s[k[0]]+1)**2,locked=k=>k[5]&&s[k[5]]<k[6];
 const clock=t=>Math.floor(t/3600)+':'+String(Math.floor(t/60)%60).padStart(2,'0')+':'+String(Math.floor(t)%60).padStart(2,'0');
-let tab='inv',open=false,preview=null;const parts=[];
+let tab='tree',open=false,preview=null;const parts=[];
 function build(i,list){const n=scene.children.length;seg(i);list.push(...scene.children.slice(n))}
 function hud(){$('hud').innerHTML=`Rucksack <b>${s.bag}/${cap()}</b><br>Lager <b>${s.store}</b><br>Blöcke <b>${s.blocks}/${cap()}</b><br>Pyramide <b>${s.pyr}/${spots.length}</b><br>Tempel <b>${s.tower}/30</b><br>Zeit <b>${clock(s.time)}</b><br>Punkte <b>${s.points}</b>`;
  $('shop').innerHTML=(s.pyr<spots.length?'Alien-Tempel: erst Pyramide bauen':s.tower<30?`<b>1</b> Tempelteil: ${part()}`:'Tempel vollendet!')+'<br><b>Tab</b> Menü<br><b>T</b> Vorschau'+(preview?' beenden':'');goal()}
-function menu(){const btn=(a,t,off)=>`<button data-a="${a}"${off?' disabled':''}>${t}</button>`;
+function menu(){const btn=(a,t,off,cl='')=>`<button class="${cl}" data-a="${a}"${off?' disabled':''}>${t}</button>`;
+ const card=id=>{const n=SK.findIndex(k=>k[0]===id),k=SK[n],l=s[id],max=l>=k[3],lk=locked(k);
+  return `<div class="card${lk?' lock':''}${max?' max':''}"><b>${k[1]}</b><small>${k[2]}</small><i>${'◆'.repeat(l)}${'◇'.repeat(k[3]-l)}</i>${btn('s'+n,max?'Voll ausgebaut':lk?`Erst ${SK.find(x=>x[0]===k[5])[1]} ${k[6]}`:price(k)+' Kristalle',max||lk||s.store<price(k),'buy')}</div>`};
  let c='';
- if(tab==='inv')c=`<p>Kristalle im Rucksack: <b>${s.bag}/${cap()}</b><br>Kristalle im Lager: <b>${s.store}</b><br>Blöcke: <b>${s.blocks}</b><br>Pyramide: <b>${s.pyr}/${spots.length}</b><br>Tempelteile: <b>${s.tower}/30</b><br>Drohnen: <b>${s.drone}</b></p>`;
- if(tab==='tree')c=`<p>Lager: <b>${s.store}</b> Kristalle</p>`+SK.map((k,n)=>`<div class="node${k[5]?' child':''}"><span><b>${k[1]}</b> ${s[k[0]]}/${k[3]}<br>${k[2]}</span>${btn('s'+n,s[k[0]]>=k[3]?'fertig':locked(k)?`braucht ${SK.find(x=>x[0]===k[5])[1]} ${k[6]}`:price(k)+' Kristalle',s[k[0]]>=k[3]||locked(k)||s.store<price(k))}</div>`).join('');
- if(tab==='rank')c=(s.ranks.length?'<ol>'+s.ranks.map(r=>`<li><b>${r.p}</b> Punkte in ${clock(r.t)}</li>`).join('')+'</ol>':'<p>Noch kein fertiger Tempel. Vollende einen, um in die Rangliste zu kommen.</p>')+btn('new','Neuen Durchlauf starten');
- $('menu').innerHTML=[['inv','Inventar'],['tree','Skilltree'],['rank','Rangliste']].map(([a,t])=>btn(a,(tab===a?'● ':'')+t)).join('')+c+btn('close','Weiterspielen')}
+ if(tab==='inv')c='<div class="slots">'+[['Rucksack',s.bag+'/'+cap()],['Lager',s.store],['Blöcke',s.blocks],['Pyramide',s.pyr+'/'+spots.length],['Tempelteile',s.tower+'/30'],['Drohnen',s.drone]].map(([a,b])=>`<div class="card"><small>${a}</small><b>${b}</b></div>`).join('')+'</div>';
+ if(tab==='tree')c=`<h3>${s.store} Kristalle im Lager</h3><div class="tree">`+[['Bergbau',['drill','range','drone']],['Logistik',['pack','luck','press']],['Bewegung',['boots','sprint']]].map(([t,l])=>`<div class="branch"><h3>${t}</h3>${l.map(card).join('')}</div>`).join('')+'</div>';
+ if(tab==='rank')c=(s.ranks.length?'<ol>'+s.ranks.map(r=>`<li><b>${r.p}</b> Punkte in ${clock(r.t)}</li>`).join('')+'</ol>':'<p>Vollende den Alien-Tempel, um in die Rangliste zu kommen.</p>')+btn('new','Neuen Durchlauf starten');
+ $('menu').innerHTML='<div class="win"><nav>'+[['tree','Skilltree'],['inv','Inventar'],['rank','Rangliste']].map(([a,t])=>btn(a,t,false,tab===a?'on':'')).join('')+btn('close','Weiterspielen (Tab)',false,'go')+'</nav>'+c+'</div>'}
 function toggle(){open=!open;mining=false;for(const k in keys)keys[k]=false;$('menu').style.display=open?'block':'none';if(open){if(document.pointerLockElement)document.exitPointerLock();menu()}}
 let sure=false;
 $('menu').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const a=b.dataset.a;
@@ -98,18 +116,18 @@ $('menu').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)
  else if(a[0]==='s'){const k=SK[+a.slice(1)];if(locked(k)||s[k[0]]>=k[3]||s.store<price(k))return;s.store-=price(k);s[k[0]]++;ping(520,.4)}
  else tab=a;
  sure=false;save();hud();menu()});
-const spots=[];for(let l=0;l<12;l++){const n=12-l;for(let i=0;i<n;i++)for(let j=0;j<n;j++)spots.push([42+(i-(n-1)/2)*1.2,.4+l*.8,(j-(n-1)/2)*1.2])}
-const pyr=new T.InstancedMesh(new T.BoxGeometry(1.16,.78,1.16),new T.MeshStandardMaterial({color:0xc9a57a,roughness:.9,bumpMap:tex,bumpScale:.05}),spots.length),M=new T.Matrix4();
+const bc=()=>4-s.press,spots=[];for(let l=0;l<12;l++){const n=12-l;for(let i=0;i<n;i++)for(let j=0;j<n;j++)spots.push([42+(i-(n-1)/2)*1.2,.4+l*.8,(j-(n-1)/2)*1.2])}
+const pyr=new T.InstancedMesh(new T.BoxGeometry(1.16,.78,1.16),new T.MeshStandardMaterial({color:0xd6d3c8,roughness:.9,bumpMap:tex,bumpScale:.05}),spots.length),M=new T.Matrix4();
 spots.forEach((p,i)=>pyr.setMatrixAt(i,M.makeTranslation(...p)));pyr.count=s.pyr;pyr.castShadow=pyr.receiveShadow=true;pyr.frustumCulled=false;scene.add(pyr);
-mesh(new T.BoxGeometry(16,.1,16),0x6b5646,42,0,0);
+mesh(new T.BoxGeometry(16,.1,16),0x3d2c42,42,0,0);
 mesh(new T.BoxGeometry(2.4,1.8,2.4),0x5a5f6a,16,.9,12);mesh(new T.CylinderGeometry(.5,.8,1.4,8),0xd98232,16,2.5,12);
 const marker=new T.Mesh(new T.CylinderGeometry(.25,.25,60,8,1,true),new T.MeshBasicMaterial({color:0xffd27a,transparent:true,opacity:.35,depthWrite:false,fog:false}));scene.add(marker);
-let tick=0;
+let tick=0,vx=0,vz=0,bob=0;
 function goal(){const done=s.pyr>=spots.length,need=spots.length-s.pyr;let t,x=null,z=0;
  if(done){if(s.tower>=30)t='Geschafft! Die Rangliste findest du mit Tab.';else if(s.store>=part())t='Drücke 1, um ein Teil des Alien-Tempels zu bauen.';else t='Endziel: Sammle Kristalle für den Alien-Tempel.'}
  else if(s.blocks){t='Bring deine Blöcke zur Pyramide.';x=42}
- else if(s.store>=4){t='Hole Blöcke an der Presse (4 Kristalle = 1 Block).';x=16;z=12}
- else if(s.bag>=cap()||s.bag>=Math.min(cap(),need*4)){t='Rucksack abliefern: am Altar in der Mitte.';x=0}
+ else if(s.store>=bc()){t=`Hole Blöcke an der Presse (${bc()} Kristalle = 1 Block).`;x=16;z=12}
+ else if(s.bag>=cap()||s.bag>=Math.min(cap(),need*bc())){t='Rucksack abliefern: am Altar in der Mitte.';x=0}
  else t='Baue Kristalle an den Felsen ab (linke Maustaste halten).';
  $('goal').textContent=t;marker.visible=x!==null;if(x!==null)marker.position.set(x,30,z)}
 const keys={};let mining=false,progress=0,auto=0;
@@ -123,7 +141,7 @@ addEventListener('keydown',e=>{if(e.code==='Tab'||e.code==='KeyI'){e.preventDefa
 const el=R.domElement;
 el.addEventListener('mousedown',e=>{if(e.button)return;mining=true;if(!document.pointerLockElement){try{const p=el.requestPointerLock();if(p)p.catch(()=>{})}catch(x){}}});
 addEventListener('mouseup',()=>mining=false);
-addEventListener('mousemove',e=>{if(!document.pointerLockElement&&!mining)return;cam.rotation.y-=e.movementX*.0022;cam.rotation.x=Math.max(-1.5,Math.min(1.5,cam.rotation.x-e.movementY*.0022))});
+addEventListener('mousemove',e=>{if(!document.pointerLockElement&&!mining)return;if(Math.abs(e.movementX)>300||Math.abs(e.movementY)>300)return;cam.rotation.y-=e.movementX*.0022;cam.rotation.x=Math.max(-1.5,Math.min(1.5,cam.rotation.x-e.movementY*.0022))});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false;mining=false});
 addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();R.setSize(innerWidth,innerHeight)});
 const ray=new T.Raycaster(),mid=new T.Vector2();let last=performance.now();
@@ -132,29 +150,29 @@ function loop(now){
  if(open){R.render(scene,cam);requestAnimationFrame(loop);return}
  if(s.tower<30){const o=Math.floor(s.time);s.time+=dt;if(o!==Math.floor(s.time)){hud();if(o%5==0)save()}}
  motes.position.set(cam.position.x+Math.sin(now/4000)*2,0,cam.position.z+Math.cos(now/5000)*2);
- const f=(keys.KeyW?1:0)-(keys.KeyS?1:0),r=(keys.KeyD?1:0)-(keys.KeyA?1:0),y=cam.rotation.y,n=Math.hypot(f,r)||1,v=(6+s.boots*2)*(keys.ShiftLeft?1.6:1)*dt/n,p=cam.position;
- p.x+=(-Math.sin(y)*f+Math.cos(y)*r)*v;p.z+=(-Math.cos(y)*f-Math.sin(y)*r)*v;
+ const f=(keys.KeyW?1:0)-(keys.KeyS?1:0),r=(keys.KeyD?1:0)-(keys.KeyA?1:0),y=cam.rotation.y,n=Math.hypot(f,r)||1,v=(6+s.boots*2)*(keys.ShiftLeft?1.6+s.sprint*.15:1)/n,p=cam.position,k=1-Math.exp(-dt*12);
+ vx+=((-Math.sin(y)*f+Math.cos(y)*r)*v-vx)*k;vz+=((-Math.cos(y)*f-Math.sin(y)*r)*v-vz)*k;p.x+=vx*dt;p.z+=vz*dt;
  const d=Math.hypot(p.x,p.z);if(d>90){p.x*=90/d;p.z*=90/d}else if(d<2.4){p.x*=2.4/(d||1);p.z*=2.4/(d||1)}
  if(s.tower>8)for(const q of pil.slice(0,s.tower-8)){const X=p.x-q.x,Z=p.z-q.z,l=Math.hypot(X,Z);if(l<1.2&&l>0){p.x=q.x+X*1.2/l;p.z=q.z+Z*1.2/l}}
  for(const k of rocks){const X=p.x-k.position.x,Z=p.z-k.position.z,l=Math.hypot(X,Z);if(l<1.8&&l>0){p.x=k.position.x+X*1.8/l;p.z=k.position.z+Z*1.8/l}}
  ray.setFromCamera(mid,cam);const hit=ray.intersectObjects(crystals.filter(c=>c.visible),true)[0];
  crystals.forEach(c=>c.scale.x=c.scale.z=1);
- if(mining&&hit&&hit.distance<5+s.range*1.5&&s.bag<cap()){const c=hit.object.parent;progress+=dt*(1+s.drill*.6);c.scale.x=c.scale.z=1+Math.sin(now/30)*.12;
+ if(mining&&hit&&hit.distance<5+s.range*1.5&&s.bag<cap()){const c=hit.object.parent;progress+=dt*(1+s.drill*.6);c.scale.x=c.scale.z=1+Math.sin(now/30)*.02;
   if(progress>=.6){progress=0;s.bag=Math.min(cap(),s.bag+(Math.random()<s.luck*.15?2:1));s.points+=10;ping(700+Math.random()*200,.15);if(--c.hp<=0){c.visible=false;setTimeout(()=>place(c),25000)}save();hud()}}
  if(d<5&&s.bag){ping(330,.3);s.store+=s.bag;s.bag=0;save();hud()}
- p.y=H(p.x,p.z)+1.7+(f||r?Math.sin(now/110)*.04:0);
+ bob+=((f||r?1:0)-bob)*k;p.y=H(p.x,p.z)+1.7+Math.sin(now/110)*.035*bob;gun.position.y=-.3+Math.sin(now/220)*.01*bob;
  const on=mining&&hit&&hit.distance<5+s.range*1.5&&s.bag<cap();beam.visible=!!on;
  if(on){beam.geometry.setFromPoints([gun.localToWorld(new T.Vector3(0,0,-.45)),hit.point])}
  $('bar').style.width=on?progress/.6*80+'px':0;
  if(s.drone){auto+=dt*s.drone;if(auto>=6){auto-=6;s.store++;save();hud()}}
  tick+=dt;const X=p.x-42,Z=p.z,q=Math.max(Math.abs(X),Math.abs(Z));
  if(tick>.12){tick=0;
-  if(Math.hypot(p.x-16,p.z-12)<4&&s.store>=4&&s.blocks<cap()&&s.pyr+s.blocks<spots.length){s.store-=4;s.blocks++;ping(240,.1);save();hud()}
+  if(Math.hypot(p.x-16,p.z-12)<4&&s.store>=bc()&&s.blocks<cap()&&s.pyr+s.blocks<spots.length){s.store-=bc();s.blocks++;ping(240,.1);save();hud()}
   if(q<11&&s.blocks&&s.pyr<spots.length){s.blocks--;pyr.count=++s.pyr;s.points+=2;ping(420,.1);save();hud()}}
  if(q<7.8&&s.pyr){if(Math.abs(X)>Math.abs(Z))p.x=42+Math.sign(X)*7.8;else p.z=Math.sign(Z||1)*7.8}
  R.render(scene,cam);requestAnimationFrame(loop)}
 const rt=tex.clone();rt.repeat.set(2,2);rt.needsUpdate=true;
-scene.traverse(o=>{const m=o.material;if(o.isMesh&&[0x6e4638,0x5c3b32].includes(m.color.getHex())){m.map=m.bumpMap=rt;m.bumpScale=.15;m.needsUpdate=true}});
-const sky=mesh(new T.SphereGeometry(500,32,16),0,0,0,0);sky.castShadow=false;sky.material=new T.ShaderMaterial({side:T.BackSide,depthWrite:false,vertexShader:'varying float y;void main(){y=normalize(position).y;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying float y;void main(){gl_FragColor=vec4(mix(vec3(.30,.17,.13),vec3(.015,.015,.045),smoothstep(0.,.35,y)),1.);}'});
+scene.traverse(o=>{const m=o.material;if(o.isMesh&&[0x56405f,0x44324f].includes(m.color.getHex())){m.map=m.bumpMap=rt;m.bumpScale=.15;m.needsUpdate=true}});
+const sky=mesh(new T.SphereGeometry(500,32,16),0,0,0,0);sky.castShadow=false;sky.material=new T.ShaderMaterial({side:T.BackSide,depthWrite:false,vertexShader:'varying float y;void main(){y=normalize(position).y;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:'varying float y;void main(){gl_FragColor=vec4(mix(vec3(.11,.23,.25),vec3(.035,.01,.08),smoothstep(0.,.35,y)),1.);}'});
 for(let i=0;i<s.tower;i++)build(i,parts);hud();requestAnimationFrame(loop);
 </script></body></html>
