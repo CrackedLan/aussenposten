@@ -4,11 +4,11 @@
 <meta name="claude:search" content="Außenposten ist ein gemütliches 3D-Spiel in Ego-Perspektive auf einem fremden Planeten. Man baut Kristalle ab und errichtet damit Stück für Stück einen Tempel. Erster Prototyp für einen Spieler.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
-:root{--panel:#f5f7fce8;--text:#1b2233;--gold:#e2660a;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+:root{--panel:#160e26cc;--text:#f4ecff;--gold:#8fffc8;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
 html,body{margin:0;height:100%;overflow:hidden;background:#1b1418;color:var(--text);font:16px system-ui,sans-serif}
 canvas{display:block;user-select:none}
 div{position:fixed}
-.box{background:var(--panel);border-radius:14px;border-bottom:4px solid #c3cbdc;padding:10px 16px;font-weight:600;line-height:1.6;pointer-events:none}
+.box{background:var(--panel);border-radius:6px;border:1px solid #6fe8b066;box-shadow:0 4px 18px #0008;padding:10px 16px;font-weight:600;line-height:1.6;pointer-events:none}
 #hud{left:12px;top:12px}#shop{right:12px;top:12px}
 #help{left:50%;bottom:16px;transform:translateX(-50%);width:max-content;max-width:90%;text-align:center}
 #bar{left:calc(50% - 40px);top:calc(50% + 16px);height:5px;width:0;background:var(--gold)}
@@ -23,6 +23,9 @@ h3{margin:14px 0 8px;font-weight:600}.tree,.slots{display:grid;grid-template-col
 .lock{opacity:.5;border-style:dashed}.max{border-color:#ffd27a}.slots .card b{font-size:28px}
 button{font:inherit;color:#f4ecff;background:#2b1d42;border:1px solid #7a5ca8;border-radius:4px;padding:8px 14px;cursor:pointer}button.on,button.buy:enabled{background:#6fe8b0;color:#10201a;border-color:#6fe8b0}button.go{margin-left:auto}button:disabled{opacity:.55;cursor:default}
 #menu{color:#f4ecff}
+#bar{left:calc(50% - 18px);top:calc(50% - 18px);width:36px!important;height:36px;border-radius:50%;pointer-events:none;-webkit-mask:radial-gradient(circle,#0000 13px,#000 14px);mask:radial-gradient(circle,#0000 13px,#000 14px)}
+.pop{left:calc(50% + 30px);top:50%;font-size:22px;font-weight:700;color:#8fffc8;text-shadow:0 1px 4px #000;pointer-events:none;animation:up .8s ease-out forwards}@keyframes up{to{transform:translateY(-60px);opacity:0}}
+.card{align-items:center}
 </style></head><body>
 <div id="hud" class="box"></div><div id="shop" class="box"></div><div id="dot"></div><div id="menu"></div><div id="goal" class="box"></div><div id="bar"></div>
 <div id="help" class="box">Ins Bild klicken. <b>WASD</b> laufen, Maus umsehen, <b>Shift</b> rennen, <b>linke Taste halten</b> zum Abbauen.<br>Kristalle dann der <b>goldenen Lichtsäule</b> folgen. <b>Esc</b> gibt die Maus frei.</div>
@@ -50,7 +53,7 @@ const pg=new T.PlaneGeometry(300,300,200,200);pg.rotateX(-Math.PI/2);const pa=pg
 for(let i=0;i<pa.count;i++)pa.setY(i,H(pa.getX(i),pa.getZ(i)));pg.computeVertexNormals();
 const ground=mesh(pg,0x8e4a5e,0,0,0);ground.material.map=ground.material.bumpMap=tex;ground.material.bumpScale=.12;ground.material.flatShading=false;ground.castShadow=false;
 const sp=[];for(let i=0;i<1500;i++){const a=Math.random()*6.2832,h=Math.random(),w=Math.sqrt(1-h*h)*450;sp.push(new T.Vector3(Math.cos(a)*w,h*450,Math.sin(a)*w))}
-scene.add(new T.Points(new T.BufferGeometry().setFromPoints(sp),new T.PointsMaterial({size:1.2,sizeAttenuation:false,fog:false})));
+scene.add(new T.Points(new T.BufferGeometry().setFromPoints(sp),new T.PointsMaterial({color:0xb8a8e0,size:1,sizeAttenuation:false,fog:false,transparent:true,opacity:.6})));
 const planet=mesh(new T.SphereGeometry(40,48,32),0x8fa6b8,-160,90,-300,0x141c24);planet.material.fog=false;{const c=document.createElement('canvas');c.width=512;c.height=256;const x=c.getContext('2d'),col=['#5b2a86','#c2577a','#e89a5c','#3b1d5e','#7fd1c1'];
 for(let y=0;y<256;y+=4){x.fillStyle=col[Math.floor(Math.abs(Math.sin(y*.047)*3+Math.sin(y*.013)*2))%5];x.beginPath();x.moveTo(0,y);for(let X=0;X<=512;X+=16)x.lineTo(X,y+Math.sin(X/512*12.566+y*.1)*5);x.lineTo(512,y+14);x.lineTo(0,y+14);x.fill()}
 planet.material.map=new T.CanvasTexture(c);planet.material.color.set(0xffffff);planet.material.emissive.set(0x140a20);
@@ -60,10 +63,16 @@ for(let i=0;i<260;i++){const a=Math.random()*6.28,d=18+Math.random()*95,r=.15+Ma
  geo.computeVertexNormals();mesh(geo,0x56405f,x,H(x,z)+r*.2,z).material.flatShading=false}
 // Werkzeug und Strahl
 const gun=new T.Group();cam.add(gun);gun.position.set(.35,-.3,-.6);gun.scale.setScalar(.65);
-[[.12,.14,.4,0x8d9299,0],[.06,.06,.3,0x33363c,-.3],[.08,.2,.1,0xd98232,.1]].forEach(([w,h,d,c,z],i)=>{const m=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshStandardMaterial({color:c,roughness:.4,metalness:.5}));m.position.set(0,i==2?-.14:0,z);gun.add(m)});
+const mat=(color,e=0)=>new T.MeshStandardMaterial({color,emissive:e,roughness:.35,metalness:.6});
+const add=(geo,m,x,y,z)=>{const o=new T.Mesh(geo,m);o.position.set(x,y,z);gun.add(o);return o};
+const cyl=(a,b,l,n=20)=>new T.CylinderGeometry(a,b,l,n).rotateX(-Math.PI/2);
+add(cyl(.085,.085,.34),mat(0xe8812f),0,0,0);add(cyl(.095,.095,.05),mat(0x2a2d35),0,0,-.17);add(cyl(.09,.09,.06),mat(0x2a2d35),0,0,.18);
+add(new T.BoxGeometry(.07,.2,.09),mat(0x2a2d35),0,-.14,.08).rotation.x=.25;add(cyl(.03,.03,.2),mat(0x6fe8b0,0x1f9a6a),0,.095,0);
+const bit=add(cyl(.008,.06,.22,6),mat(0xcfd5de),0,0,-.3);
+const chips=[...Array(60)].map(()=>{const m=new T.Mesh(new T.TetrahedronGeometry(.05),new T.MeshBasicMaterial({color:0x8fffc8}));m.visible=false;m.userData={v:new T.Vector3(),t:0};scene.add(m);return m});let next=0;
 const beam=new T.Line(new T.BufferGeometry().setFromPoints([new T.Vector3(),new T.Vector3()]),new T.LineBasicMaterial({color:0x8ffff2}));beam.frustumCulled=false;scene.add(beam);
 let ac;function ping(f,d){try{ac=ac||new AudioContext();const o=ac.createOscillator(),v=ac.createGain();o.frequency.value=f;v.gain.setValueAtTime(.08,ac.currentTime);v.gain.exponentialRampToValueAtTime(.001,ac.currentTime+d);o.connect(v).connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}}
-const motes=new T.Points(new T.BufferGeometry().setFromPoints([...Array(500)].map(()=>new T.Vector3((Math.random()-.5)*40,Math.random()*8,(Math.random()-.5)*40))),new T.PointsMaterial({color:0x9ff5d0,size:.04,transparent:true,opacity:.6}));scene.add(motes);
+const motes=new T.Points(new T.BufferGeometry().setFromPoints([...Array(500)].map(()=>new T.Vector3((Math.random()-.5)*40,Math.random()*8,(Math.random()-.5)*40))),new T.PointsMaterial({color:0x7fd9b8,size:.022,transparent:true,opacity:.35}));scene.add(motes);
 {const n=220,st=new T.InstancedMesh(new T.CylinderGeometry(.025,.06,1,6),new T.MeshStandardMaterial({color:0x2b1a36}),n),bu=new T.InstancedMesh(new T.SphereGeometry(.13,16,12),new T.MeshStandardMaterial({color:0xff7ad9,emissive:0xb0268a}),n),o=new T.Object3D();let cx=0,cz=0;
 for(let i=0;i<n;i++){if(i%5==0){const a=Math.random()*6.28,d=17+Math.random()*60;cx=Math.cos(a)*d;cz=Math.sin(a)*d;if(Math.hypot(cx-42,cz)<17)cx=-cx}
  const x=cx+Math.random()*2-1,z=cz+Math.random()*2-1,s=.4+Math.random()*1.3,y=H(x,z);o.position.set(x,y+s/2,z);o.scale.set(1,s,1);o.updateMatrix();st.setMatrixAt(i,o.matrix);o.position.y=y+s;o.scale.setScalar(.6+s*.4);o.updateMatrix();bu.setMatrixAt(i,o.matrix)}
@@ -92,18 +101,23 @@ const seg=i=>{
  else if(i==28){mesh(new T.TorusGeometry(2.2,.25,8,40),glow,0,12,0,0x1d8a80).rotation.x=Math.PI/2}
  else{mesh(new T.OctahedronGeometry(1.3),0x8ffff2,0,6,0,0x2fc0b0).scale.y=1.8;const l=new T.PointLight(glow,2,35);l.position.set(0,6,0);scene.add(l)}};
 const cap=()=>10+s.pack*8,part=()=>Math.round(20*1.18**s.tower);
+const P={drill:'M3 8h9v7H3zM12 9l9 2.5-9 2.5M6 15l-1 6h4l1-6',range:'M11 4a7 7 0 100 14 7 7 0 000-14zM16 16l5 5M11 8v6M8 11h6',drone:'M9 10h6v5H9zM3 7h7M14 7h7M6 7v3l3 2M18 7v3l-3 2M10 18h4',
+pack:'M6 9a6 6 0 0112 0v11H6zM9 6V3h6v3M9 13h6v4H9z',luck:'M7 3l4 5-4 8-4-8zM16 9l4 5-4 7-4-7z',press:'M4 3h16M12 3v7M7 10h10v3H7zM8 16h8v5H8zM3 21h18',boots:'M7 3h6v10l7 3v5H7z',sprint:'M13 2L4 14h7l-1 8 10-13h-7z',
+crystal:'M12 2l7 8-7 12-7-12zM5 10h14M12 2v20',block:'M12 3l9 5v9l-9 5-9-5V8zM3 8l9 5 9-5M12 13v9',pyr:'M12 3l10 18H2zM7 12h10M5 17h14',temple:'M3 9l9-6 9 6zM5 9v10M10 9v10M14 9v10M19 9v10M3 21h18'};
+const ico=(k,n=22)=>`<svg width="${n}" height="${n}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" style="vertical-align:middle;align-self:center"><path d="${P[k]}"/></svg>`;
+function pop(t){const e=document.createElement('div');e.className='pop';e.innerHTML=t;document.body.append(e);setTimeout(()=>e.remove(),800)}
 const SK=[['drill','Bohrer','schneller abbauen',5,30],['range','Fokuslinse','größere Reichweite',3,50,'drill',1],['pack','Rucksack','8 Plätze mehr',6,40],['luck','Ausbeute','Chance auf doppelte Kristalle',4,80,'pack',2],['boots','Stiefel','schneller laufen',3,60],['drone','Sammeldrohne','sammelt von selbst',4,150,'drill',2],['sprint','Sprinter','schneller rennen',3,70,'boots',1],['press','Presskraft','Blöcke kosten weniger',2,120,'pack',1]];
 const price=k=>k[4]*(s[k[0]]+1)**2,locked=k=>k[5]&&s[k[5]]<k[6];
 const clock=t=>Math.floor(t/3600)+':'+String(Math.floor(t/60)%60).padStart(2,'0')+':'+String(Math.floor(t)%60).padStart(2,'0');
 let tab='tree',open=false,preview=null;const parts=[];
 function build(i,list){const n=scene.children.length;seg(i);list.push(...scene.children.slice(n))}
-function hud(){$('hud').innerHTML=`Rucksack <b>${s.bag}/${cap()}</b><br>Lager <b>${s.store}</b><br>Blöcke <b>${s.blocks}/${cap()}</b><br>Pyramide <b>${s.pyr}/${spots.length}</b><br>Tempel <b>${s.tower}/30</b><br>Zeit <b>${clock(s.time)}</b><br>Punkte <b>${s.points}</b>`;
- $('shop').innerHTML=(s.pyr<spots.length?'Alien-Tempel: erst Pyramide bauen':s.tower<30?`<b>1</b> Tempelteil: ${part()}`:'Tempel vollendet!')+'<br><b>Tab</b> Menü<br><b>T</b> Vorschau'+(preview?' beenden':'');goal()}
+function hud(){$('hud').innerHTML=`${ico('pack')} Rucksack <b>${s.bag}/${cap()}</b><br>${ico('crystal')} Lager <b>${s.store}</b><br>${ico('block')} Blöcke <b>${s.blocks}/${cap()}</b><br>${ico('pyr')} Pyramide <b>${s.pyr}/${spots.length}</b><br>${ico('temple')} Tempel <b>${s.tower}/30</b><br>Zeit <b>${clock(s.time)}</b><br>Punkte <b>${s.points}</b>`;
+ $('shop').innerHTML=(s.pyr<spots.length?'Alien-Tempel: erst Pyramide bauen':s.tower<30?`<b>1</b> Tempelteil: ${part()}`:'Tempel vollendet!')+'<br><b>Tab</b> Menü<br><b>T</b> Vorschau'+(preview?' beenden':'')+'<br><small>Version 12</small>';goal()}
 function menu(){const btn=(a,t,off,cl='')=>`<button class="${cl}" data-a="${a}"${off?' disabled':''}>${t}</button>`;
  const card=id=>{const n=SK.findIndex(k=>k[0]===id),k=SK[n],l=s[id],max=l>=k[3],lk=locked(k);
-  return `<div class="card${lk?' lock':''}${max?' max':''}"><b>${k[1]}</b><small>${k[2]}</small><i>${'◆'.repeat(l)}${'◇'.repeat(k[3]-l)}</i>${btn('s'+n,max?'Voll ausgebaut':lk?`Erst ${SK.find(x=>x[0]===k[5])[1]} ${k[6]}`:price(k)+' Kristalle',max||lk||s.store<price(k),'buy')}</div>`};
+  return `<div class="card${lk?' lock':''}${max?' max':''}">${ico(id,44)}<b>${k[1]}</b><small>${k[2]}</small><i>${'◆'.repeat(l)}${'◇'.repeat(k[3]-l)}</i>${btn('s'+n,max?'Voll ausgebaut':lk?`Erst ${SK.find(x=>x[0]===k[5])[1]} ${k[6]}`:price(k)+' Kristalle',max||lk||s.store<price(k),'buy')}</div>`};
  let c='';
- if(tab==='inv')c='<div class="slots">'+[['Rucksack',s.bag+'/'+cap()],['Lager',s.store],['Blöcke',s.blocks],['Pyramide',s.pyr+'/'+spots.length],['Tempelteile',s.tower+'/30'],['Drohnen',s.drone]].map(([a,b])=>`<div class="card"><small>${a}</small><b>${b}</b></div>`).join('')+'</div>';
+ if(tab==='inv')c='<div class="slots">'+[['Rucksack',s.bag+'/'+cap(),'pack'],['Lager',s.store,'crystal'],['Blöcke',s.blocks,'block'],['Pyramide',s.pyr+'/'+spots.length,'pyr'],['Tempelteile',s.tower+'/30','temple'],['Drohnen',s.drone,'drone']].map(([a,b,k])=>`<div class="card">${ico(k,44)}<small>${a}</small><b>${b}</b></div>`).join('')+'</div>';
  if(tab==='tree')c=`<h3>${s.store} Kristalle im Lager</h3><div class="tree">`+[['Bergbau',['drill','range','drone']],['Logistik',['pack','luck','press']],['Bewegung',['boots','sprint']]].map(([t,l])=>`<div class="branch"><h3>${t}</h3>${l.map(card).join('')}</div>`).join('')+'</div>';
  if(tab==='rank')c=(s.ranks.length?'<ol>'+s.ranks.map(r=>`<li><b>${r.p}</b> Punkte in ${clock(r.t)}</li>`).join('')+'</ol>':'<p>Vollende den Alien-Tempel, um in die Rangliste zu kommen.</p>')+btn('new','Neuen Durchlauf starten');
  $('menu').innerHTML='<div class="win"><nav>'+[['tree','Skilltree'],['inv','Inventar'],['rank','Rangliste']].map(([a,t])=>btn(a,t,false,tab===a?'on':'')).join('')+btn('close','Weiterspielen (Tab)',false,'go')+'</nav>'+c+'</div>'}
@@ -117,7 +131,7 @@ $('menu').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)
  else tab=a;
  sure=false;save();hud();menu()});
 const bc=()=>4-s.press,spots=[];for(let l=0;l<12;l++){const n=12-l;for(let i=0;i<n;i++)for(let j=0;j<n;j++)spots.push([42+(i-(n-1)/2)*1.2,.4+l*.8,(j-(n-1)/2)*1.2])}
-const pyr=new T.InstancedMesh(new T.BoxGeometry(1.16,.78,1.16),new T.MeshStandardMaterial({color:0xd6d3c8,roughness:.9,bumpMap:tex,bumpScale:.05}),spots.length),M=new T.Matrix4();
+const pyr=new T.InstancedMesh(new T.BoxGeometry(1.16,.78,1.16),new T.MeshStandardMaterial({color:0xb5806e,roughness:.9,bumpMap:tex,bumpScale:.05}),spots.length),M=new T.Matrix4();
 spots.forEach((p,i)=>pyr.setMatrixAt(i,M.makeTranslation(...p)));pyr.count=s.pyr;pyr.castShadow=pyr.receiveShadow=true;pyr.frustumCulled=false;scene.add(pyr);
 mesh(new T.BoxGeometry(16,.1,16),0x3d2c42,42,0,0);
 mesh(new T.BoxGeometry(2.4,1.8,2.4),0x5a5f6a,16,.9,12);mesh(new T.CylinderGeometry(.5,.8,1.4,8),0xd98232,16,2.5,12);
@@ -158,16 +172,18 @@ function loop(now){
  ray.setFromCamera(mid,cam);const hit=ray.intersectObjects(crystals.filter(c=>c.visible),true)[0];
  crystals.forEach(c=>c.scale.x=c.scale.z=1);
  if(mining&&hit&&hit.distance<5+s.range*1.5&&s.bag<cap()){const c=hit.object.parent;progress+=dt*(1+s.drill*.6);c.scale.x=c.scale.z=1+Math.sin(now/30)*.02;
-  if(progress>=.6){progress=0;s.bag=Math.min(cap(),s.bag+(Math.random()<s.luck*.15?2:1));s.points+=10;ping(700+Math.random()*200,.15);if(--c.hp<=0){c.visible=false;setTimeout(()=>place(c),25000)}save();hud()}}
+  if(progress>=.6){progress=0;const got=Math.min(cap()-s.bag,Math.random()<s.luck*.15?2:1);s.bag+=got;pop('+'+got+' '+ico('crystal'));s.points+=10;ping(700+Math.random()*200,.15);if(--c.hp<=0){c.visible=false;setTimeout(()=>place(c),25000)}save();hud()}}
  if(d<5&&s.bag){ping(330,.3);s.store+=s.bag;s.bag=0;save();hud()}
  bob+=((f||r?1:0)-bob)*k;p.y=H(p.x,p.z)+1.7+Math.sin(now/110)*.035*bob;gun.position.y=-.3+Math.sin(now/220)*.01*bob;
  const on=mining&&hit&&hit.distance<5+s.range*1.5&&s.bag<cap();beam.visible=!!on;
  if(on){beam.geometry.setFromPoints([gun.localToWorld(new T.Vector3(0,0,-.45)),hit.point])}
- $('bar').style.width=on?progress/.6*80+'px':0;
+ $('bar').style.background=on?`conic-gradient(#6fe8b0 ${progress/.6*360}deg,#ffffff33 0)`:'none';
+ if(on){bit.rotation.z+=dt*30;gun.position.x=.35+Math.random()*.006;const m=chips[next=(next+1)%60];m.visible=true;m.position.copy(hit.point);m.userData.t=.5;m.userData.v.set(Math.random()*4-2,Math.random()*3,Math.random()*4-2)}
+ for(const m of chips)if(m.visible){const u=m.userData;u.v.y-=9*dt;m.position.addScaledVector(u.v,dt);m.rotation.x+=dt*9;if((u.t-=dt)<0)m.visible=false}
  if(s.drone){auto+=dt*s.drone;if(auto>=6){auto-=6;s.store++;save();hud()}}
  tick+=dt;const X=p.x-42,Z=p.z,q=Math.max(Math.abs(X),Math.abs(Z));
  if(tick>.12){tick=0;
-  if(Math.hypot(p.x-16,p.z-12)<4&&s.store>=bc()&&s.blocks<cap()&&s.pyr+s.blocks<spots.length){s.store-=bc();s.blocks++;ping(240,.1);save();hud()}
+  if(Math.hypot(p.x-16,p.z-12)<4&&s.store>=bc()&&s.blocks<cap()&&s.pyr+s.blocks<spots.length){s.store-=bc();s.blocks++;pop('+1 '+ico('block'));ping(240,.1);save();hud()}
   if(q<11&&s.blocks&&s.pyr<spots.length){s.blocks--;pyr.count=++s.pyr;s.points+=2;ping(420,.1);save();hud()}}
  if(q<7.8&&s.pyr){if(Math.abs(X)>Math.abs(Z))p.x=42+Math.sign(X)*7.8;else p.z=Math.sign(Z||1)*7.8}
  R.render(scene,cam);requestAnimationFrame(loop)}
